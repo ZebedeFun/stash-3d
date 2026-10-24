@@ -22,7 +22,7 @@ services:
       - stash-3d
 
   stash-3d:
-    image: stash-3d:latest     # or ghcr.io/ZebedeFun/stash-3d:latest
+    image: ghcr.io/zebedefun/stash-3d:latest
     container_name: stash-3d
     restart: unless-stopped
     # No ports: only Stash-VR talks to it, over this compose network.

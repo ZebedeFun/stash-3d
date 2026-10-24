@@ -62,15 +62,19 @@ to your LAN.
 
 ### 1. Get the images
 
-**stash-3d**: build it from this repo:
+**stash-3d**: use the published image (about 7 GB, no login needed):
+
+```bash
+docker pull ghcr.io/zebedefun/stash-3d:latest
+```
+
+or build it yourself from this repo:
 
 ```bash
 git clone https://github.com/ZebedeFun/stash-3d.git
 cd stash-3d
-docker build -t stash-3d:latest .
+docker build -t ghcr.io/zebedefun/stash-3d:latest .
 ```
-
-or use the published image `ghcr.io/ZebedeFun/stash-3d:latest` if it is available.
 
 **Stash-VR with the 3D option**: the change has been offered to Stash-VR's author. Stash-VR
 has no licence yet, so the fork below is only published once they've agreed. Until then this
@@ -111,7 +115,7 @@ services:
       - THREED_MODE=${THREED_MODE:-auto}
 
   stash-3d:
-    image: stash-3d:latest
+    image: ghcr.io/zebedefun/stash-3d:latest
     volumes:
       - ./stash-3d-cache:/cache
     extra_hosts:
