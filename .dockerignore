@@ -1,0 +1,8 @@
+.git
+.github
+cache
+stash-3d-cache
+**/__pycache__
+*.md
+.env
+docker-compose*.yml

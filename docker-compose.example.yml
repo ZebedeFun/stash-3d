@@ -1,0 +1,46 @@
+# stash-3d with Stash-VR. Copy to docker-compose.yml, copy .env.example to .env and fill it in.
+# Stash itself can live anywhere Stash-VR can reach; add it here too if you like.
+
+services:
+  stash-vr:
+    # Stash-VR built from the 3d-converter branch (see README), until the option is merged upstream.
+    image: stash-vr-3d:latest
+    container_name: stash-vr-3d
+    restart: unless-stopped
+    ports:
+      - "9666:9666"            # the headset connects here; open it in your firewall
+    environment:
+      - STASH_GRAPHQL_URL=${STASH_GRAPHQL_URL}
+      - STASH_API_KEY=${STASH_API_KEY}
+      - CONVERTER_URL=http://stash-3d:9669
+      - THREED_MODE=${THREED_MODE:-auto}            # auto: every scene that isn't VR; tag: only THREED_TAG
+      - THREED_TAG=${THREED_TAG:-}                  # always convert scenes with this tag
+      - THREED_SCENES=${THREED_SCENES:-}            # always convert these scene ids
+      - THREED_SKIP_TAG=${THREED_SKIP_TAG:-2D}      # never convert scenes with this tag
+      - THREED_VR_TAGS=${THREED_VR_TAGS:-Virtual Reality,VR}
+    depends_on:
+      - stash-3d
+
+  stash-3d:
+    image: stash-3d:latest     # or ghcr.io/ZebedeFun/stash-3d:latest
+    container_name: stash-3d
+    restart: unless-stopped
+    # No ports: only Stash-VR talks to it, over this compose network.
+    # To use /free and /health from the host, add:  ports: ["127.0.0.1:9669:9669"]
+    volumes:
+      - ./stash-3d-cache:/cache
+    environment:
+      - STRENGTH=${STRENGTH:-0.6}
+      - CONVERGENCE=${CONVERGENCE:-0.9}
+      - SBS_LAYOUT=${SBS_LAYOUT:-half}
+      - CACHE_MAX_GB=${CACHE_MAX_GB:-20}
+      - COMFYUI_URL=${COMFYUI_URL-http://host.docker.internal:8188}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets it reach a ComfyUI on the host (Linux needs this)
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
