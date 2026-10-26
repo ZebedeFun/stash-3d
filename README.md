@@ -221,8 +221,8 @@ All optional.
 
 | Variable | Default | |
 |---|---|---|
-| `STRENGTH` | `0.6` | Depth strength: the largest left/right shift, in % of frame width. Higher = deeper, less comfortable. 0.4–1.2 is the useful range. |
-| `CONVERGENCE` | `0.9` | Which depth sits at the screen surface (0–1). 0.9 puts most of the picture behind the screen; lower values bring more of it out towards you. |
+| `STRENGTH` | `0.8` | Depth strength: the largest left/right shift, in % of frame width. Higher = deeper, less comfortable. 0.4–1.2 is the useful range. |
+| `CONVERGENCE` | `0.8` | Which depth sits at the screen surface (0–1). Higher puts most of the picture behind the screen; lower values bring more of it out towards you. |
 | `SBS_LAYOUT` | `half` | `half`: each eye squeezed into a 16:9 frame; HereSphere shows it at the right shape automatically. `full`: each eye at full width (2× wide frame), sharper and twice the bitrate, but needs HereSphere's Aspect Ratio set to Standard. |
 | `GPU_IDLE_RELEASE_SECONDS` | `60` | How long the GPU worker waits with nothing to do before exiting and freeing all VRAM. |
 | `CACHE_MAX_GB` | `20` | Cache size cap. |

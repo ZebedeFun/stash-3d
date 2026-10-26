@@ -35,8 +35,8 @@ IDLE_SECONDS = 120
 SWEEP_SECONDS = 60
 SEGMENT_WAIT = 60
 DEFAULTS = Params(
-    strength=float(os.environ.get("STRENGTH", "0.6")),
-    convergence=float(os.environ.get("CONVERGENCE", "0.9")),
+    strength=float(os.environ.get("STRENGTH", "0.8")),
+    convergence=float(os.environ.get("CONVERGENCE", "0.8")),
     layout=os.environ.get("SBS_LAYOUT", "half"),
 )
 
