@@ -5,6 +5,7 @@ GET  /scene/{id}/3d/{n}.ts segment n, converted on first request
 GET  /prepare/{id}         start the GPU worker and probe the scene ahead of playback
 POST /free                 stop any run and hand all VRAM back now
 GET  /health               current run and GPU state
+GET  /settings             what stash-vr needs to label the stream: MAX_SIDE and the upscale rule
 
 Optional query string on playlist and segments: strength=<% of width>, convergence=<0..1>,
 layout=<half|full>, upscale=<off|ULTRA|...>.
@@ -26,7 +27,8 @@ from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
 from gpu import WORKER_GONE, GpuWorker
-from scene import SEGMENT_SECONDS, Params, Scene, get_scene, log
+from scene import (MAX_SIDE, SEGMENT_SECONDS, UPSCALE_MAX, UPSCALE_MIN, Params, Scene, get_scene,
+                   log)
 
 CACHE = Path(os.environ.get("CACHE_DIR", "/cache"))
 CACHE_MAX_BYTES = float(os.environ.get("CACHE_MAX_GB", "20")) * 1e9
@@ -257,6 +259,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json({"gpu": GPU.state()}, 202)
             if url.path == "/health":
                 return self._json(RUNS.status())
+            if url.path == "/settings":
+                return self._json({"max_side": MAX_SIDE, "upscale": DEFAULTS.upscale,
+                                   "upscale_min": UPSCALE_MIN, "upscale_max": UPSCALE_MAX})
             self._send(404, b"not found\n", "text/plain")
         except BadRequest as e:
             self._send(400, f"{e}\n".encode(), "text/plain")
