@@ -33,6 +33,7 @@ services:
       - STRENGTH=${STRENGTH:-0.8}
       - CONVERGENCE=${CONVERGENCE:-0.8}
       - SBS_LAYOUT=${SBS_LAYOUT:-half}
+      - UPSCALE=${UPSCALE:-off}                    # e.g. ULTRA; needs an image built with WITH_UPSCALE=1
       - CACHE_MAX_GB=${CACHE_MAX_GB:-20}
       - COMFYUI_URL=${COMFYUI_URL-http://host.docker.internal:8188}
     extra_hosts:

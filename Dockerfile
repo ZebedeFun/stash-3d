@@ -15,7 +15,15 @@ ENV HF_HOME=/models
 RUN python -c "from transformers import AutoModelForDepthEstimation as M; M.from_pretrained('depth-anything/Depth-Anything-V2-Small-hf')"
 ENV HF_HUB_OFFLINE=1
 
-ENV NVIDIA_DRIVER_CAPABILITIES=compute,video,utility
+# Optional RTX Video Super Resolution (UPSCALE). NVIDIA's proprietary nvidia-vfx, about 430 MB,
+# so it is left out unless asked for: docker build --build-arg WITH_UPSCALE=1 .
+ARG WITH_UPSCALE=0
+RUN if [ "$WITH_UPSCALE" = "1" ]; then \
+      pip install --no-cache-dir --only-binary nvidia-vfx --extra-index-url https://pypi.nvidia.com nvidia-vfx==0.2.0.0; \
+    fi
+
+# ngx: the driver's AI runtime, which RTX Video Super Resolution loads its models through
+ENV NVIDIA_DRIVER_CAPABILITIES=compute,video,utility,ngx
 COPY app /app
 WORKDIR /app
 EXPOSE 9669

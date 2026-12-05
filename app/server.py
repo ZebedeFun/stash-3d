@@ -6,7 +6,8 @@ GET  /prepare/{id}         start the GPU worker and probe the scene ahead of pla
 POST /free                 stop any run and hand all VRAM back now
 GET  /health               current run and GPU state
 
-Optional query string on playlist and segments: strength=<% of width>, convergence=<0..1>.
+Optional query string on playlist and segments: strength=<% of width>, convergence=<0..1>,
+layout=<half|full>, upscale=<off|ULTRA|...>.
 
 Scene requests must come through stash-vr, which adds X-Stash-Stream-Url and X-Stash-Duration.
 The converter fetches whatever stream url it is given, so keep it on a private network that only
@@ -34,10 +35,16 @@ PORT = int(os.environ.get("PORT", "9669"))
 IDLE_SECONDS = 120
 SWEEP_SECONDS = 60
 SEGMENT_WAIT = 60
+def _upscale(value: str):
+    value = value.strip()
+    return "off" if value.lower() in ("", "off", "0", "false", "no") else value.upper()
+
+
 DEFAULTS = Params(
     strength=float(os.environ.get("STRENGTH", "0.8")),
     convergence=float(os.environ.get("CONVERGENCE", "0.8")),
     layout=os.environ.get("SBS_LAYOUT", "half"),
+    upscale=_upscale(os.environ.get("UPSCALE", "off")),
 )
 
 PLAYLIST = re.compile(r"^/scene/(\d+)/3d\.m3u8$")
@@ -197,6 +204,8 @@ def params_from(query):
         p = replace(p, convergence=float(q["convergence"][0]))
     if "layout" in q:
         p = replace(p, layout=q["layout"][0])
+    if "upscale" in q:
+        p = replace(p, upscale=_upscale(q["upscale"][0]))
     return p
 
 
@@ -234,7 +243,9 @@ class Handler(BaseHTTPRequestHandler):
             if m := PLAYLIST.match(url.path):
                 GPU.ensure_started()
                 scene = get_scene(m[1], *scene_details(self.headers))
-                log(f"playlist scene={scene.id} {scene.width}x{scene.height}@{scene.fps_float:.3f} "
+                out_w, out_h = scene.output_size(params_from(url.query))
+                upscaled = f" -> {out_w}x{out_h}" if (out_w, out_h) != (scene.width, scene.height) else ""
+                log(f"playlist scene={scene.id} {scene.width}x{scene.height}{upscaled}@{scene.fps_float:.3f} "
                     f"({scene.segments} segments)")
                 return self._send(200, playlist(scene, url.query), "application/vnd.apple.mpegurl")
             if m := SEGMENT.match(url.path):

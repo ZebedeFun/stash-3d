@@ -30,9 +30,15 @@ def load_model(device="cuda"):
 
 
 class StereoConverter:
-    def __init__(self, width, height, params: Params, matrix="bt709", device="cuda"):
+    def __init__(self, width, height, params: Params, matrix="bt709", device="cuda", in_size=None):
+        """width x height is each eye's size. in_size is the decoded frame's, when an upscale sits between."""
         assert width % 2 == 0 and height % 2 == 0, "yuv420p needs even dimensions"
         self.w, self.h, self.p, self.dev = width, height, params, device
+        self.in_w, self.in_h = in_size or (width, height)
+        self.upscaler = None
+        if (self.in_w, self.in_h) != (width, height):
+            from upscale import Upscaler
+            self.upscaler = Upscaler(width, height, params.upscale)
         self.kr, self.kb = MATRICES.get(matrix, MATRICES["bt709"])
         self.kg = 1.0 - self.kr - self.kb
         self.model = load_model(device)
@@ -48,7 +54,7 @@ class StereoConverter:
         self.gy = gy.view(height, 1).expand(height, width)
         self.signs = (1.0, -1.0)  # left eye, right eye
 
-        self.y_size = width * height
+        self.y_size = self.in_w * self.in_h
         self.c_size = self.y_size // 4
         self.prev_depth = None
         self.prev_luma = None
@@ -56,7 +62,7 @@ class StereoConverter:
     # ---- colour -------------------------------------------------------------
 
     def yuv_to_rgb(self, buf: torch.Tensor):
-        w, h = self.w, self.h
+        w, h = self.in_w, self.in_h
         y = buf[: self.y_size].view(1, 1, h, w).float()
         u = buf[self.y_size : self.y_size + self.c_size].view(1, 1, h // 2, w // 2).float()
         v = buf[self.y_size + self.c_size :].view(1, 1, h // 2, w // 2).float()
@@ -136,6 +142,8 @@ class StereoConverter:
     def process(self, frame: torch.Tensor) -> torch.Tensor:
         """yuv420p bytes (uint8 tensor on device) -> side-by-side yuv420p bytes, 2x width."""
         rgb, luma = self.yuv_to_rgb(frame)
+        if self.upscaler:
+            rgb = self.upscaler(rgb)
         d = self.depth(rgb, luma)
 
         screen = torch.quantile(d.flatten(), self.p.convergence)

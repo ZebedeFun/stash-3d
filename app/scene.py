@@ -13,6 +13,13 @@ from functools import lru_cache
 SEGMENT_SECONDS = 2
 MAX_SIDE = int(os.environ.get("MAX_SIDE", "1920"))  # per eye; keeps SBS within h264 limits
 
+# RTX Video Super Resolution models that enlarge (its denoise/deblur models keep the size)
+UPSCALE_QUALITIES = ("BICUBIC", "LOW", "MEDIUM", "HIGH", "ULTRA",
+                     "HIGHBITRATE_LOW", "HIGHBITRATE_MEDIUM", "HIGHBITRATE_HIGH", "HIGHBITRATE_ULTRA",
+                     "STREAMING_MEDIUM", "STREAMING_ULTRA")
+UPSCALE_MAX = 4.0       # the SDK's limit
+UPSCALE_MIN = 1.1       # below this the gain isn't worth a model pass
+
 
 def log(msg):
     print(time.strftime("%H:%M:%S"), msg, flush=True)
@@ -30,10 +37,14 @@ class Params:
     # expects and un-squeezes itself. "full": each eye at full width (2x wide frame), sharper, but
     # HereSphere then needs Aspect Ratio set to Standard by hand.
     layout: str = "half"
+    # "off", or an RTX VSR model (UPSCALE_QUALITIES) that enlarges sources smaller than MAX_SIDE
+    upscale: str = "off"
 
     def __post_init__(self):
         if self.layout not in ("half", "full"):
             raise ValueError(f"layout must be half or full, not {self.layout!r}")
+        if self.upscale != "off" and self.upscale not in UPSCALE_QUALITIES:
+            raise ValueError(f"upscale must be off or one of {', '.join(UPSCALE_QUALITIES)}, not {self.upscale!r}")
 
     @property
     def frame_width_factor(self):
@@ -41,7 +52,7 @@ class Params:
 
     def key(self):
         return (f"s{self.strength}_c{self.convergence}_e{self.ema}_p{self.presmooth_cells}_b{self.smooth_px}"
-                f"_{self.layout}")
+                f"_{self.layout}" + (f"_u{self.upscale}" if self.upscale != "off" else ""))
 
 
 @dataclass(frozen=True)
@@ -58,6 +69,14 @@ class Scene:
     @property
     def segments(self):
         return max(1, -(-int(self.duration * 1000) // (SEGMENT_SECONDS * 1000)))
+
+    def output_size(self, params: Params):
+        """Per-eye size after any upscale: the decoded size, or enlarged to fit MAX_SIDE."""
+        scale = min(MAX_SIDE / self.width, MAX_SIDE / self.height, UPSCALE_MAX)
+        if params.upscale == "off" or scale < UPSCALE_MIN:
+            return self.width, self.height
+        w, h = round(self.width * scale), round(self.height * scale)
+        return w - w % 8, h - h % 8  # the SDK's granularity; covers yuv420p's /4 and /2 too
 
 
 def _rate(s):

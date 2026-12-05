@@ -65,14 +65,15 @@ class Job:
 
     def _commands(self):
         s, t = self.scene, f"{self.start_time:.3f}"
-        tags = (["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"] if s.matrix == "bt709"
+        out_w, out_h = s.output_size(self.params)
+        tags =(["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"] if s.matrix == "bt709"
                 else ["-colorspace", "smpte170m", "-color_primaries", "smpte170m", "-color_trc", "smpte170m"])
         decode = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
                   "-ss", t, "-i", s.url, "-map", "0:v:0", "-an", "-sn",
                   "-vf", f"scale={s.width}:{s.height},setsar=1", "-vsync", "cfr", "-r", s.fps,
                   "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1"]
         encode = ["ffmpeg", "-nostdin", "-hide_banner", "-loglevel", "error",
-                  "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{s.width * self.params.frame_width_factor}x{s.height}",
+                  "-f", "rawvideo", "-pix_fmt", "yuv420p", "-s", f"{out_w * self.params.frame_width_factor}x{out_h}",
                   "-framerate", s.fps, "-i", "pipe:0",
                   "-ss", t, "-i", s.url,
                   "-map", "0:v:0", "-map", "1:a:0?",
@@ -149,9 +150,11 @@ class Job:
             th.start()
 
         try:
-            conv = StereoConverter(s.width, s.height, self.params, matrix=s.matrix)
+            out_w, out_h = s.output_size(self.params)
+            conv = StereoConverter(out_w, out_h, self.params, matrix=s.matrix, in_size=(s.width, s.height))
+            upscaled = f" -> {out_w}x{out_h}" if (out_w, out_h) != (s.width, s.height) else ""
             log(f"run scene={s.id} from seg {self.start_seg} ({self.start_time:.0f}s) "
-                f"{s.width}x{s.height}@{s.fps_float:.3f} {s.matrix} {self.params.key()}")
+                f"{s.width}x{s.height}{upscaled}@{s.fps_float:.3f} {s.matrix} {self.params.key()}")
             while not self._stop.is_set():
                 while self.position_seg() > self.want_seg + AHEAD_SEGMENTS and not self._stop.is_set():
                     time.sleep(0.05)
