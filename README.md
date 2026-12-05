@@ -29,6 +29,7 @@ Quest / HereSphere ──► Stash-VR ──/3d/──► stash-3d (GPU) ──�
 - [Install](#install)
 - [Watching in HereSphere](#watching-in-heresphere)
 - [Settings](#settings)
+- [Upscaling small sources](#upscaling-small-sources)
 - [GPU memory and ComfyUI](#gpu-memory-and-comfyui)
 - [Cache](#cache)
 - [Troubleshooting](#troubleshooting)
@@ -230,10 +231,43 @@ All optional.
 | `COMFYUI_URL` | `http://host.docker.internal:8188` | Your ComfyUI, asked to unload models when VRAM runs short. Empty = never. |
 | `MIN_FREE_VRAM_GB` | `1` | Ask ComfyUI to unload if less than this is free when a conversion starts. |
 | `MAX_SIDE` | `1920` | Largest width or height of each eye. 4K sources are scaled down to this. |
+| `UPSCALE` | `off` | `off`, or an RTX Video Super Resolution model (e.g. `ULTRA`) that enlarges smaller sources up to `MAX_SIDE`. Needs an image built with `WITH_UPSCALE=1`. See [Upscaling small sources](#upscaling-small-sources). |
 | `ENCODER` | `h264_nvenc` | Video encoder. |
 | `PORT` | `9669` | Port stash-3d listens on inside its network. |
 
-Changing `STRENGTH`, `CONVERGENCE` or `SBS_LAYOUT` starts a fresh cache for each scene, since the picture differs.
+Changing `STRENGTH`, `CONVERGENCE`, `SBS_LAYOUT` or `UPSCALE` starts a fresh cache for each scene, since the picture differs.
+
+## Upscaling small sources
+
+Optional, off by default. With `UPSCALE` set, sources smaller than `MAX_SIDE` (720p, 480p, …) are
+enlarged on the GPU with NVIDIA's RTX Video Super Resolution before depth, so a 720p scene plays
+at 1080p per eye. It mostly cleans up compression blockiness and sharpens edges; it doesn't invent
+much fine detail. Sources already at `MAX_SIDE`, or within 10% of it, are left alone.
+
+It uses NVIDIA's `nvidia-vfx` package, which is proprietary and about 430 MB, so the published
+image leaves it out. Build your own with it:
+
+```
+docker build --build-arg WITH_UPSCALE=1 -t stash-3d:upscale .
+```
+
+then use `image: stash-3d:upscale` and set `UPSCALE=ULTRA` in your compose file. Without the
+package, or if the effect can't load, stash-3d logs `RTX upscaling unavailable` and enlarges
+with plain bicubic instead.
+
+| Model | Use |
+|---|---|
+| `LOW`, `MEDIUM`, `HIGH`, `ULTRA` | Typical compressed video, fastest to most detailed. |
+| `HIGHBITRATE_LOW` … `HIGHBITRATE_ULTRA` | Clean, high-bitrate sources; less artifact smoothing. |
+| `STREAMING_MEDIUM`, `STREAMING_ULTRA` | Heavily compressed, stream-quality video. RTX 30 series or newer. |
+| `BICUBIC` | No AI; for comparison. |
+
+On an RTX 4080 Super, `ULTRA` from 720p to 1080p adds about 1.6 ms of GPU time per frame (a
+720p30 scene converts at about 2.4× real time instead of 2.9×). The stream is about twice the
+bitrate of the unscaled one. Needs an RTX (Turing or newer) card, and on Linux a driver of 570.190
+or newer.
+
+Stash-VR still advertises an upscaled scene at its source resolution; only the label is wrong.
 
 ## GPU memory and ComfyUI
 
@@ -340,11 +374,12 @@ app/gpu.py       GPU worker process and the server's handle on it
 app/pipeline.py  One conversion: ffmpeg decode -> GPU -> NVENC HLS
 app/stereo.py    Depth, smoothing and the stereo warp (PyTorch)
 app/scene.py     Scene probing and settings
+app/upscale.py   Optional RTX Video Super Resolution of small sources
 app/comfy.py     Asking an idle ComfyUI to free VRAM
 ```
 
 To experiment with settings without restarting, add `?strength=1.0&convergence=0.8&layout=full`
-to the playlist URL; each combination gets its own cache.
+(or `&upscale=ULTRA`) to the playlist URL; each combination gets its own cache.
 
 ## Credits and licences
 
@@ -357,6 +392,8 @@ It builds on:
 - **PyTorch** (BSD-3-Clause), **Hugging Face Transformers** (Apache-2.0), and the NVIDIA CUDA
   runtime in the `pytorch/pytorch` base image.
 - **FFmpeg** from Ubuntu's packages (GPL build). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- **NVIDIA nvidia-vfx** (proprietary, NVIDIA licence terms), only in images you build with
+  `WITH_UPSCALE=1`; never in the published image.
 - **Stash-VR** by o-fl0w, which this plugs into.
 
 Use it only with content you own or are entitled to watch.
