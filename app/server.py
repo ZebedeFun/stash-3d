@@ -43,7 +43,7 @@ def _upscale(value: str):
 
 
 DEFAULTS = Params(
-    strength=float(os.environ.get("STRENGTH", "0.8")),
+    strength=float(os.environ.get("STRENGTH", "1.0")),
     convergence=float(os.environ.get("CONVERGENCE", "0.8")),
     layout=os.environ.get("SBS_LAYOUT", "half"),
     upscale=_upscale(os.environ.get("UPSCALE", "off")),

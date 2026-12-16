@@ -27,7 +27,7 @@ def log(msg):
 
 @dataclass(frozen=True)
 class Params:
-    strength: float = 0.8       # max eye-to-eye shift, % of frame width
+    strength: float = 1.0       # max eye-to-eye shift, % of frame width
     convergence: float = 0.8    # depth quantile that sits at the screen plane
     ema: float = 0.5            # weight of the newest depth map (1.0 = no smoothing)
     cut_threshold: float = 18.0  # mean abs luma change (0-255) that counts as a shot cut

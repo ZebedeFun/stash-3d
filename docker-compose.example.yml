@@ -30,7 +30,7 @@ services:
     volumes:
       - ./stash-3d-cache:/cache
     environment:
-      - STRENGTH=${STRENGTH:-0.8}
+      - STRENGTH=${STRENGTH:-1.0}
       - CONVERGENCE=${CONVERGENCE:-0.8}
       - SBS_LAYOUT=${SBS_LAYOUT:-half}
       - UPSCALE=${UPSCALE:-off}                    # e.g. ULTRA; needs an image built with WITH_UPSCALE=1
